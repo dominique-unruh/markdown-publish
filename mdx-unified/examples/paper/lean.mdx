@@ -1,0 +1,22 @@
+import { When } from "@mdpub/core";
+import { norm, Real, expect } from "./math-macros.js";
+
+# Lean Syntax Demo
+
+## Introduction
+
+We define an operator $T$ acting on vectors $\norm{v}$ in $\R$.
+
+$$
+\sigma = \sqrt{\frac{1}{n} \sum_{i=1}^{n} (x_i - \mu)^2}
+$$
+
+The expected value is $\E{X^2}+1$.
+
+## Conditional content
+
+This sentence is always visible.
+
+<When flag="full">
+The full version includes $\alpha + \beta = \gamma$.
+</When>

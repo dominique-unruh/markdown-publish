@@ -1,0 +1,112 @@
+import { Section, When, Unless, SymbolIndex, formula as f, Include } from "@mdpub/core";
+import { norm, Real, expect } from "./math-macros.js";
+
+# Sample Paper
+
+This is a sample document for **markdown-publish** showing the core features.
+
+This is nice...
+
+<Section title="Introduction" level={2}>
+
+We define an operator {f("T")} acting on vectors {f(norm.call("v"))} in
+{f(Real.call())}.
+
+Display equation:
+
+{f(String.raw`\sigma = \sqrt{\frac{1}{n} \sum_{i=1}^{n} (x_i - \mu)^2}`, { display: true })}
+
+The expected value is {f(expect.call(String.raw`X^2`))}.
+
+</Section>
+
+<Section title="Conditional content" level={2}>
+
+This sentence is always visible.
+
+<When flag="full">
+  *Only the full version contains this paragraph,* and it includes
+  the formula {f(String.raw`\alpha + \beta = \gamma`)}.
+</When>
+
+
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+{f(expect.call(String.raw`X^2`))}.
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long Long Long Long Long Long Long Long Long Long Long
+Long Long Long Long
+
+<Unless flag="full">
+  *Short version.* Long proofs omitted.
+</Unless>
+
+</Section>
+
+<Section title="Includes" level={2}>
+
+<Include src="./sections/proof.mdx" />
+
+</Section>
+
+<SymbolIndex />
