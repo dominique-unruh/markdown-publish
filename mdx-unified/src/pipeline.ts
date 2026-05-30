@@ -5,9 +5,12 @@ import { evaluate } from "@mdx-js/mdx";
 import type { DocNode, FragmentNode } from "./core/doc.js";
 import { isDocNode } from "./core/doc.js";
 import { Fragment, jsx, jsxs, jsxDEV } from "./core/jsx-runtime.js";
+import { If } from "./core/components.js";
 import remarkMath from "remark-math";
+import remarkDirective from "remark-directive";
 import { rehypeInjectPositions } from "./core/rehype-positions.js";
 import { remarkWrapExpressions } from "./core/wrap-expressions.js";
+import { remarkConditionals } from "./core/remark-conditionals.js";
 import { wrapMathNodes, collectMath } from "./core/math-transform.js";
 import { createContext, withContext } from "./core/context.js";
 import type { RenderContext, RenderTarget } from "./core/context.js";
@@ -40,6 +43,10 @@ const runtime = {
   jsxDEV,
 } as const;
 
+const DEFAULT_COMPONENTS: ComponentMap = {
+  If: If as unknown as (props: Record<string, unknown>) => unknown,
+};
+
 export async function compileMdx(
   entryPath: string,
   components?: ComponentMap,
@@ -54,16 +61,17 @@ export async function compileMdxSource(
   filePath: string,
   components?: ComponentMap,
 ): Promise<DocNode> {
+  const mergedComponents = { ...DEFAULT_COMPONENTS, ...components };
   const evaluateOpts = {
     ...runtime,
     development: true,
     baseUrl: pathToFileURL(filePath).href,
-    remarkPlugins: [remarkMath, remarkWrapExpressions],
+    remarkPlugins: [remarkMath, remarkDirective, remarkConditionals, remarkWrapExpressions],
     rehypePlugins: [rehypeInjectPositions],
   } as Parameters<typeof evaluate>[1];
   const mod = await evaluate({ value: source, path: filePath }, evaluateOpts);
   const MDXContent = mod.default as (props: { components?: ComponentMap }) => unknown;
-  const result = MDXContent({ components });
+  const result = MDXContent({ components: mergedComponents });
   return normalise(result, filePath);
 }
 

@@ -1,6 +1,8 @@
 import { When } from "@mdpub/core";
 import { norm, Real, expect } from "./math-macros.js";
 
+export const audience = { role: "admin", level: 3 };
+
 # Lean Syntax Demo
 
 ## Introduction
@@ -20,3 +22,12 @@ This sentence is always visible.
 <When flag="full">
 The full version includes $\alpha + \beta = \gamma$.
 </When>
+
+:::if[audience.role === "admin"]
+**Admin-only paragraph.** The administrator sees $\sigma^2$ and the
+proof at $\norm{v}$. This block is normal markdown.
+:::
+
+:::unless[audience.level > 5]
+*Casual* note for non-experts; condition was `audience.level > 5`.
+:::

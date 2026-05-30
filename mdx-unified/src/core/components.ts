@@ -36,6 +36,12 @@ export function Unless(props: { flag: string } & ChildrenProp): DocNode {
   return f;
 }
 
+export function If(props: { cond: unknown } & ChildrenProp): DocNode {
+  const kids = props.cond ? asChildren(props.children) : [];
+  const f: FragmentNode = { type: "fragment", children: kids };
+  return f;
+}
+
 export function Raw(props: { target?: "latex" | "html" | "both"; value: string }): RawNode {
   return { type: "raw", target: props.target ?? "both", value: props.value };
 }

@@ -10,7 +10,7 @@ export type {
   SymbolEntry,
 } from "./core/doc.js";
 
-export { Section, When, Unless, Raw, Include, SymbolIndex } from "./core/components.js";
+export { Section, When, Unless, If, Raw, Include, SymbolIndex } from "./core/components.js";
 export { formula } from "./core/formula.js";
 export { mathMacro, defineMacro } from "./core/macros/registry.js";
 export type { MathMacro, MathMacroSpec } from "./core/macros/registry.js";
