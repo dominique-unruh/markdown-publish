@@ -1,0 +1,20 @@
+{
+  "name": "scala-cli",
+  "argv": [
+    "/home/unruh/.local/share/coursier/bin/.scala-cli.aux",
+    "bsp",
+    "--json-options",
+    "/home/unruh/r/markdown-publish/laika/.scala-build/ide-options-v2.json",
+    "--json-launcher-options",
+    "/home/unruh/r/markdown-publish/laika/.scala-build/ide-launcher-options.json",
+    "--envs-file",
+    "/home/unruh/r/markdown-publish/laika/.scala-build/ide-envs.json",
+    "/home/unruh/r/markdown-publish/laika"
+  ],
+  "version": "1.6.1",
+  "bspVersion": "2.1.1",
+  "languages": [
+    "scala",
+    "java"
+  ]
+}
