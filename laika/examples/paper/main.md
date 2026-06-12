@@ -2,7 +2,7 @@
 
 ## Introduction
 
-We define an operator $T$ acting on vectors $\norm{v}$ in $\R$.
+We define an operator $T$ acting on vectors $\norm{v}$ in reals
 
 This paragraph references the expected value $\E{X^2}$ of a random variable.
 Inline links work: see [this site](https://example.org). Inline `code` too.
@@ -44,7 +44,6 @@ A *casual* note included unless `draft` is set.
 
 | Symbol | Meaning |
 | --- | --- |
-| $\R$ | real numbers |
 | $\N$ | naturals |
 
 ## Symbol index

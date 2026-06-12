@@ -46,10 +46,25 @@ object PreviewServer {
   ): Resource[IO, org.http4s.server.Server] = {
     val baseDir = entry.getAbsoluteFile.getParentFile
     val bundle  = new MdpubBundle(baseDir, macros)
+    bundle.setEntryName(entry.getName)
+
+    // MathJax 3 requires `window.MathJax = {…}` to be set BEFORE the MathJax script
+    // loads, but Helium emits `externalJS` script tags *before* `inlineJS` blocks
+    // regardless of call order. So we set the config and dynamically inject the
+    // MathJax CDN script tag from the same inline block — guaranteeing the order.
+    // `mdpubMacrosObject` is the lookup the overlay uses for the macro-click popup.
+    val mathJaxBootstrap =
+      s"""${macros.mathJaxConfig}
+         |${macros.mdpubMacrosObject}
+         |(function(){
+         |  var s = document.createElement('script');
+         |  s.src = ${jsString(cfg.html.mathjaxUrl)};
+         |  s.async = true;
+         |  document.head.appendChild(s);
+         |})();""".stripMargin
 
     val theme = Helium.defaults
-      .site.inlineJS(macros.mathJaxConfig)
-      .site.externalJS(cfg.html.mathjaxUrl)
+      .site.inlineJS(mathJaxBootstrap)
       .site.inlineJS(Overlay.scriptFor(sidecarPort))
       .build
 
@@ -75,4 +90,7 @@ object PreviewServer {
 
   // HtmlShell is still used by the offline `build` command; kept available for callers.
   def _shellReference: HtmlShell.type = HtmlShell
+
+  private def jsString(s: String): String =
+    "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 }

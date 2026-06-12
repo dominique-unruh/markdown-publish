@@ -1,6 +1,6 @@
 package mdpub
 
-import laika.api.{ MarkupParser, Renderer, Transformer }
+import laika.api.{ MarkupParser, Renderer }
 import laika.ast.Path.Root
 import laika.format.{ HTML, Markdown }
 
@@ -10,63 +10,70 @@ import mdpub.macros.MathMacroSet
 import java.io.File
 import scala.io.Source
 
-/** The mdpub build pipeline, wrapped around Laika's standard `Transformer`/`Renderer` APIs.
+/** Build pipeline. Flow:
   *
-  *  The custom pre-processing, post-processing, render overrides, and directives all live
-  *  inside [[MdpubBundle]]. This file just orchestrates file I/O and dispatches to the
-  *  right Laika builder.
-  *
-  *  For HTML we use a `Transformer.from(Markdown).to(HTML).using(bundle).build`. For LaTeX
-  *  we parse + render in two steps (the parser carries the bundle's hooks, the renderer
-  *  uses our [[LaTeXFormat]]). After rendering, we prepend the LaTeX preamble built from
-  *  `mdpub.conf` + the math macros + any packages the bundle discovered while walking math
-  *  nodes (e.g. amsmath). */
+  *   1. Construct the [[MdpubBundle]], build a Laika [[MarkupParser]] over it,
+  *      then call [[MdpubBundle.setParser]] so the bundle's `@:include`
+  *      directive can recurse into the same parser for AST-level inclusion.
+  *   2. Parse the entry source.
+  *   3. [[PostProcess.attachLineIds]] walks the AST in document order, assigns
+  *      each anchorable top-level block `id="mdpub-line-IDX"` and builds a
+  *      `Vector[(file, line)]` ordered by IDX. Blocks from included files keep
+  *      their original file path via the `mdpub-src::FILE::LINE` style attached
+  *      by the include directive.
+  *   4. Run HTML render (Laika's HTML format + bundle's render overrides), then
+  *      wrap with [[HtmlShell.wrap]] which adds MathJax, the math-macros
+  *      config, and `window.mdpubLineMap` for the preview overlay.
+  *   5. Run LaTeX render (custom [[LaTeXFormat]]), prepend a preamble assembled
+  *      from `mdpub.conf` + macros + extra packages discovered during scanning. */
 final case class Build(
     htmlOut:  Option[String],
     latexOut: Option[String],
+    lineMap:  Vector[(String, Int)],
 )
 
 object Pipeline {
 
   def run(entry: File, cfg: MdpubConfig, macros: MathMacroSet,
           targets: Set[String]): Build = {
-    val rawSrc  = readFile(entry)
-    val baseDir = entry.getAbsoluteFile.getParentFile
-    val bundle  = new MdpubBundle(baseDir, macros)
+    val rawSrc     = readFile(entry)
+    val baseDir    = entry.getAbsoluteFile.getParentFile
+    val entryLines = SourceScan.scan(rawSrc)
+    val entryPath  = entry.getCanonicalPath
+    val bundle     = new MdpubBundle(baseDir, macros)
+    val parser     = MarkupParser.of(Markdown)
+      .using(Markdown.GitHubFlavor)
+      .using(bundle)
+      .withConfigValue("mdpub.flags", cfg.flags: Seq[String])
+      .build
+    bundle.setParser(parser)
+
+    val doc = parser.parse(rawSrc, Root / entry.getName)
+      .fold(err => sys.error(s"parse: ${err.message}"), identity)
 
     val html =
       if (!targets.contains("html")) None
       else {
-        val transformer = Transformer
-          .from(Markdown)
-          .to(HTML)
-          .using(Markdown.GitHubFlavor)
-          .using(bundle)
-          .withConfigValue("mdpub.flags", cfg.flags: Seq[String])
-          .build
-        val body = transformer.transform(rawSrc, Root / entry.getName)
-          .fold(err => sys.error(s"html: ${err.message}"), identity)
+        // attachLineIds is now run by the bundle's RootElement render override,
+        // after @:include directives have resolved into actual content. The
+        // render override also appends `<script>window.mdpubLineMap = …</script>`
+        // to the body, so HtmlShell.wrap doesn't need the map separately.
+        val htmlRenderer = Renderer.of(HTML).using(bundle).build
+        val body = htmlRenderer.render(doc)
+          .fold(err => sys.error(s"html render: ${err.message}"), identity)
         Some(HtmlShell.wrap(body, cfg, macros, entry.getName))
       }
 
     val latex =
       if (!targets.contains("latex")) None
       else {
-        val parser = MarkupParser
-          .of(Markdown)
-          .using(Markdown.GitHubFlavor)
-          .using(bundle)
-          .withConfigValue("mdpub.flags", cfg.flags: Seq[String])
-          .build
-        val doc = parser.parse(rawSrc, Root / entry.getName)
-          .fold(err => sys.error(s"latex parse: ${err.message}"), identity)
-        val renderer = Renderer.of(LaTeXFormat).build
-        val body = renderer.render(doc)
+        val texRenderer = Renderer.of(LaTeXFormat).using(bundle).build
+        val body = texRenderer.render(doc)
           .fold(err => sys.error(s"latex render: ${err.message}"), identity)
         Some(Preamble.build(cfg, macros, bundle.requiredPackages) + body + Preamble.docEnd)
       }
 
-    Build(html, latex)
+    Build(html, latex, bundle.currentLineMap)
   }
 
   private def readFile(f: File): String = {
@@ -75,9 +82,16 @@ object Pipeline {
   }
 }
 
-/** HTML page shell injecting MathJax config + math-macros. */
+/** HTML page shell. Injects MathJax config + math macros + `window.mdpubLineMap`
+  * (used by the preview overlay's Ctrl+Shift+click handler to translate
+  * `mdpub-line-IDX` back to `{file, line}`). */
 object HtmlShell {
-  def wrap(body: String, cfg: MdpubConfig, macros: MathMacroSet, entryName: String): String = {
+  def wrap(
+      body: String,
+      cfg: MdpubConfig,
+      macros: MathMacroSet,
+      entryName: String,
+  ): String = {
     val css        = cfg.html.css.map(url => s"""<link rel="stylesheet" href="$url"/>""").mkString("\n")
     val mathJaxCfg = macros.mathJaxConfig
     s"""<!doctype html>
@@ -103,4 +117,18 @@ object HtmlShell {
        |</html>
        |""".stripMargin
   }
+
+  def lineMapToJson(m: Vector[(String, Int)]): String =
+    m.map { case (f, l) =>
+      s"""{"file":${jsonString(f)},"line":$l}"""
+    }.mkString("[", ",", "]")
+
+  private def jsonString(s: String): String =
+    "\"" + s.flatMap {
+      case '\\'             => "\\\\"
+      case '"'              => "\\\""
+      case '\n'             => "\\n"
+      case c if c.isControl => f"\\u${c.toInt}%04x"
+      case c                => c.toString
+    } + "\""
 }

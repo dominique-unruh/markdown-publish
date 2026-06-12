@@ -4,23 +4,73 @@ import laika.ast.*
 import laika.ast.CellType.{ BodyCell, HeadCell }
 import mdpub.macros.{ MathMacroSet, SymbolIndex }
 
-/** Pure helpers used by [[mdpub.MdpubBundle]]'s parser hooks and rewrite rules:
+/** Pure helpers used by [[mdpub.MdpubBundle]]'s rewrite rules and by [[mdpub.Pipeline]]:
   *
-  *   - [[attachLineIds]] walks every top-level "anchorable" block (Header, Paragraph, …),
-  *     pairing each with the next source-line number from [[SourceScan.scan]] and attaching
-  *     `id="mdpub-line-NNN"` via [[laika.ast.Options]].
-  *   - [[collectAndResolve]] walks the tree once, finding all [[MathSpan]] / [[MathBlock]]
-  *     nodes, registering their symbols against the [[MathMacroSet]] and collecting any
-  *     LaTeX packages they imply. Returns the symbol index + package set; the caller
-  *     installs a rewrite rule that uses [[buildIndexTable]] to replace
-  *     [[SymbolIndexPlaceholder]] nodes. */
+  *   - [[attachLineIds]] walks the AST in document order, assigning each top-level
+  *     anchorable block (or block-from-include carrying provenance styles) a sequential
+  *     id `mdpub-line-IDX`, and returns a parallel `Vector[(file, line)]` so the
+  *     preview overlay can translate clicks back to source. **Blocks from included
+  *     files keep their original file path / line number** — taken from the
+  *     `mdpub-src::FILE::LINE` styles attached by the `@:include` directive.
+  *   - [[collectAndResolve]] walks the tree once, finding all [[MathSpan]] and
+  *     [[MathBlock]] nodes, registering their symbols against the [[MathMacroSet]]
+  *     and collecting required LaTeX packages.
+  *   - [[buildIndexTable]] renders a `SymbolIndex` as a Pandoc-style Table. */
 object PostProcess {
 
-  /** Walks the AST in document order, pairing every anchorable block with the next source
-    * line. Mismatches between the two sequences (caused by directives that produce 0 or N
-    * blocks instead of 1) drop the surplus on whichever side is longer. */
-  def attachLineIds(root: RootElement, sourceLines: Vector[Int]): RootElement = {
-    val it = sourceLines.iterator
+  private val SrcStyle = """mdpub-src::(.+)::(\d+)""".r
+
+  def takeProvenance(opts: Options): Option[(String, Int)] = opts.styles.collectFirst {
+    case SrcStyle(file, line) => (file, line.toInt)
+  }
+
+  def stripProvenanceStyles(opts: Options): Options = stripProvenance(opts)
+
+  def isAnchorable(b: Block): Boolean = anchorable(b)
+
+  def reAttachOptions(b: Block, opts: Options): Block = reAttachOpts(b, opts)
+
+  /** Strip the `mdpub-src::FILE::LINE` style after we've consumed it, so it
+    * doesn't pollute downstream rendering. */
+  private def stripProvenance(opts: Options): Options = {
+    val cleaned = opts.styles.filterNot(s => SrcStyle.findFirstIn(s).isDefined)
+    if (cleaned.size == opts.styles.size) opts
+    else Options(id = opts.id, styles = cleaned)
+  }
+
+  /** Walks the AST in document order. For each anchorable block, picks a `(file, line)`
+    * — from the provenance style if present (blocks from @:include), else from
+    * `entryLines.next()` (the entry-file's own blocks). Assigns the block
+    * `id="mdpub-line-IDX"` and records `(file, line)` at position IDX in the returned
+    * vector.
+    *
+    * Walks into Sections, BlockSequences, QuotedBlocks because Laika may have
+    * already wrapped content in Sections by the time this runs. */
+  def attachLineIds(
+      root: RootElement,
+      entryFile: String,
+      entryLines: Vector[Int],
+  ): (RootElement, Vector[(String, Int)]) = {
+    val it = entryLines.iterator
+    val map = scala.collection.mutable.ArrayBuffer.empty[(String, Int)]
+
+    def assign(b: Block): Block = {
+      val provenance = takeProvenance(b.options)
+      val (file, line) = provenance match {
+        case Some(p)               => p
+        case None if it.hasNext    => (entryFile, it.next())
+        case None                  => (entryFile, 1)
+      }
+      val idx = map.size
+      map += ((file, line))
+      // Preserve any pre-existing id (e.g. Quarto's auto-anchor for headings) by
+      // surfacing ours as a data attribute when there's a conflict — but Laika's
+      // Options model only supports one id, so we just overwrite.
+      val id  = Id(s"mdpub-line-$idx")
+      val opt = stripProvenance(b.options) + id
+      reAttachOpts(b, opt)
+    }
+
     def visit(b: Block): Block = b match {
       case s: Section =>
         val newHeader = visit(s.header) match {
@@ -30,33 +80,36 @@ object PostProcess {
         s.copy(header = newHeader, content = s.content.map(visit))
       case bs: BlockSequence => bs.copy(content = bs.content.map(visit))
       case q: QuotedBlock    => q.copy(content = q.content.map(visit))
-      case b if it.hasNext   => withLineId(b, it.next())
+      case b if anchorable(b)=> assign(b)
       case b                 => b
     }
-    root.copy(content = root.content.map(visit))
+
+    val taggedRoot = root.copy(content = root.content.map(visit))
+    (taggedRoot, map.toVector)
   }
 
-  private def withLineId(b: Block, line: Int): Block = {
-    val opt = Id(s"mdpub-line-$line")
-    b match {
-      case p: Paragraph       => p.copy(options = p.options + opt)
-      case h: Header          => h.copy(options = h.options + opt)
-      case bl: BulletList     => bl.copy(options = bl.options + opt)
-      case el: EnumList       => el.copy(options = el.options + opt)
-      case dl: DefinitionList => dl.copy(options = dl.options + opt)
-      case lb: LiteralBlock   => lb.copy(options = lb.options + opt)
-      case cb: CodeBlock      => cb.copy(options = cb.options + opt)
-      case mb: MathBlock      => mb.copy(options = mb.options + opt)
-      case t: Table           => t.copy(options = t.options + opt)
-      case other              => other
-    }
+  private def anchorable(b: Block): Boolean = b match {
+    case _: Paragraph | _: Header | _: BulletList | _: EnumList
+       | _: DefinitionList | _: LiteralBlock | _: CodeBlock | _: MathBlock
+       | _: Table => true
+    case _ => false
   }
 
-  /** Walks the tree for math nodes, populating a fresh [[SymbolIndex]] and a set of LaTeX
-    * package names that the discovered math implies. The returned [[RootElement]] is
-    * unchanged — the bundle's rewrite rule replaces [[SymbolIndexPlaceholder]] via
-    * [[buildIndexTable]]. The third tuple slot keeps the original signature stable for
-    * callers that want a "do everything" entry point. */
+  private def reAttachOpts(b: Block, opts: Options): Block = b match {
+    case p: Paragraph       => p.copy(options = opts)
+    case h: Header          => h.copy(options = opts)
+    case bl: BulletList     => bl.copy(options = opts)
+    case el: EnumList       => el.copy(options = opts)
+    case dl: DefinitionList => dl.copy(options = opts)
+    case lb: LiteralBlock   => lb.copy(options = opts)
+    case cb: CodeBlock      => cb.copy(options = opts)
+    case mb: MathBlock      => mb.copy(options = opts)
+    case t: Table           => t.copy(options = opts)
+    case other              => other
+  }
+
+  /** Walks for math nodes, populating a fresh [[SymbolIndex]] and a set of LaTeX
+    * package names. */
   def collectAndResolve(
       root: RootElement,
       macroSet: MathMacroSet,
@@ -76,8 +129,8 @@ object PostProcess {
     (root, index, packages.toSet)
   }
 
-  /** Renders a [[SymbolIndex]] as a Laika [[Table]] (with `Symbol` / `Description` columns).
-    * Public so the bundle's rewrite rule can call it. */
+  /** Renders a [[SymbolIndex]] as a Laika [[Table]] with `Symbol` / `Description`
+    * columns. Public so the bundle's rewrite rule can call it. */
   def buildIndexTable(idx: SymbolIndex): Block = {
     val rows = idx.toRows
     if (rows.isEmpty) BlockSequence(Nil)

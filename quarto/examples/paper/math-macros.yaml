@@ -1,0 +1,6 @@
+macros:
+  - { name: "norm", arity: 1, latex: "\\lVert#1\\rVert" }
+  - { name: "abs",  arity: 1, latex: "\\lvert#1\\rvert" }
+  - { name: "R",    arity: 0, latex: "\\mathbb{R}" }
+  - { name: "N",    arity: 0, latex: "\\mathbb{N}" }
+  - { name: "E",    arity: 1, latex: "\\mathbb{E}\\!\\left[#1\\right]" }

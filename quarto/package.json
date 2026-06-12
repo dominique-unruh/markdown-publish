@@ -1,0 +1,16 @@
+{
+  "name": "mdpub-quarto",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Quarto-based implementation of the mdpub multi-output doc toolkit",
+  "bin": { "mdpub": "src/cli.mjs" },
+  "type": "module",
+  "scripts": {
+    "build": "node src/cli.mjs build",
+    "preview": "node src/cli.mjs preview",
+    "codegen": "node src/macros-codegen.mjs"
+  },
+  "dependencies": {
+    "yaml": "^2.5.0"
+  }
+}

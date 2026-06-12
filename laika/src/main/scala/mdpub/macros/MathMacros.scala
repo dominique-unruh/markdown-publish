@@ -11,18 +11,31 @@ final case class MathMacro(name: String, arity: Int, latex: String) {
     if (arity == 0) s"\\newcommand{\\$name}{$latex}"
     else s"\\newcommand{\\$name}[$arity]{$latex}"
 
-  /** MathJax `tex.macros` entry, JSON-shaped. */
-  def mathJaxEntry: String =
-    if (arity == 0) s""""$name": "${escapeJson(latex)}""""
-    else s""""$name": ["${escapeJson(latex)}", $arity]"""
+  /** MathJax `tex.macros` entry, JSON-shaped.
+    *
+    * The body is wrapped in `\class{mdpub-macro-NAME}{...}` so the rendered HTML
+    * elements carry the macro name as a CSS class — the preview overlay reads that
+    * class on click to look up [[name]] in `window.mdpubMacros` and show a popup.
+    * Requires `[tex]/html` to be loaded in the MathJax config. */
+  def mathJaxEntry: String = {
+    val wrapped = s"\\class{mdpub-macro-$name}{$latex}"
+    if (arity == 0) s""""$name": "${MathMacro.escapeJson(wrapped)}""""
+    else s""""$name": ["${MathMacro.escapeJson(wrapped)}", $arity]"""
+  }
 
-  private def escapeJson(s: String): String =
+  /** Entry for `window.mdpubMacros[name]`, JSON-shaped. */
+  def mdpubMacroEntry: String =
+    s""""$name": { "name": "\\\\$name", "latex": "${MathMacro.escapeJson(latex)}", "arity": $arity, "label": "macro \\\\$name" }"""
+}
+
+object MathMacro {
+  def escapeJson(s: String): String =
     s.flatMap {
-      case '\\'                            => "\\\\"
-      case '"'                             => "\\\""
-      case '\n'                            => "\\n"
-      case c if c.isControl                => f"\\u${c.toInt}%04x"
-      case c                               => c.toString
+      case '\\'             => "\\\\"
+      case '"'              => "\\\""
+      case '\n'              => "\\n"
+      case c if c.isControl => f"\\u${c.toInt}%04x"
+      case c                => c.toString
     }
 }
 
@@ -42,10 +55,13 @@ final case class MathMacroSet(macros: Vector[MathMacro]) {
     if (macros.isEmpty) ""
     else macros.map(_.newCommand).mkString("\n") + "\n"
 
-  /** MathJax window.MathJax config object. */
+  /** MathJax `window.MathJax` config object. Loads `[tex]/html` so `\class{…}{…}`
+    * (used to tag rendered macro output for the click-to-popup feature) works. */
   def mathJaxConfig: String =
     s"""window.MathJax = {
+       |  loader: { load: ["[tex]/html"] },
        |  tex: {
+       |    packages: { "[+]": ["html"] },
        |    inlineMath: [["\\\\(", "\\\\)"]],
        |    displayMath: [["\\\\[", "\\\\]"]],
        |    macros: {
@@ -53,6 +69,13 @@ final case class MathMacroSet(macros: Vector[MathMacro]) {
        |    }
        |  },
        |  chtml: { fontURL: "https://cdn.jsdelivr.net/npm/mathjax@3/es5/output/chtml/fonts/woff-v2" }
+       |};""".stripMargin
+
+  /** A JS object literal `window.mdpubMacros = {…}` mapping bare macro name → entry the
+    * preview's overlay uses for the click-popup. */
+  def mdpubMacrosObject: String =
+    s"""window.mdpubMacros = {
+       |  ${macros.map(_.mdpubMacroEntry).mkString(",\n  ")}
        |};""".stripMargin
 }
 

@@ -1,0 +1,32 @@
+project:
+  type: default
+  pre-render:
+    - node ../../src/lines-codegen.mjs . index.qmd
+    - node ../../src/macros-codegen.mjs .
+  render:
+    - index.qmd
+
+metadata-files:
+  - math-macros.yaml
+  - text-macros.yaml
+
+filters:
+  - mdpub
+
+format:
+  html:
+    # We rely on Quarto's default MathJax inclusion so it emits `\(…\)` math spans
+    # for `$…$` in the source. The `include-in-header` file below runs *before*
+    # the MathJax script tag, setting `window.MathJax = { tex: { macros: … } }`
+    # so MathJax picks up our macros + `\class{…}` wrapping for the click-popup.
+    include-in-header:
+      - file: macros.mathjax.html
+    self-contained: false
+    toc: true
+  pdf:
+    documentclass: scrartcl
+    classoption: [a4paper, 11pt]
+    pdf-engine: pdflatex
+    keep-tex: true
+    include-in-header:
+      - file: macros.tex
