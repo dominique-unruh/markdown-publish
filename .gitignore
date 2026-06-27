@@ -2,24 +2,11 @@
 .scala-build
 .bsp/
 .idea/
-
-# scala-cli BSP/IDEA
-laika/.bsp/
-laika/.idea/
-
-# laika build outputs
-laika/examples/paper/out/
-
-# quarto build outputs
-quarto/examples/paper/index.html
-quarto/examples/paper/index.pdf
-quarto/examples/paper/index.tex
-quarto/examples/paper/index_files/
-quarto/examples/paper/macros.tex
-quarto/examples/paper/macros.mathjax.html
-quarto/examples/paper/_mdpub-lines.json
-
-# node
-quarto/node_modules/
-quarto/package-lock.json
 /.devcontainer/persistent/
+
+/node_modules/
+/dist/
+*.log
+.DS_Store
+/examples/*/out/
+/examples/*/.cache/
