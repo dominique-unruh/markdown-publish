@@ -22,3 +22,4 @@ quarto/examples/paper/_mdpub-lines.json
 # node
 quarto/node_modules/
 quarto/package-lock.json
+/.devcontainer/persistent/
